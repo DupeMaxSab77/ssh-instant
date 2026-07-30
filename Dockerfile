@@ -1,14 +1,15 @@
-FROM alpine:3.19
+FROM alpine:3.24
 
-RUN apk add --no-cache --update \
+RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.24/community" >> /etc/apk/repositories \
+  && apk add --no-cache --update \
   openssh-server \
   openssh-sftp-server \
   nodejs \
   npm \
+  sslh \
   bash \
   sudo \
   shadow \
-  && apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/v3.19/community sslh \
   && ssh-keygen -A \
   && mkdir -p /run/sshd
 
