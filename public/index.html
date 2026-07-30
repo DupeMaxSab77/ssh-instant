@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SSH Instantáneo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Courier New', monospace;
+      background: #0d1117;
+      color: #c9d1d9;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .container { max-width: 520px; width: 100%; padding: 20px; }
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 30px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    h1 { text-align: center; font-size: 1.4rem; margin-bottom: 6px; color: #58a6ff; }
+    .subtitle { text-align: center; color: #8b949e; margin-bottom: 20px; font-size: 0.85rem; }
+    button {
+      width: 100%;
+      padding: 14px;
+      background: #238636;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    button:hover { background: #2ea043; }
+    button:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
+    #result { margin-top: 20px; }
+    #result.hidden, #error.hidden { display: none; }
+    .field { margin-bottom: 10px; }
+    .field label { color: #8b949e; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .5px; }
+    .field .value {
+      background: #0d1117;
+      padding: 10px 12px;
+      border-radius: 4px;
+      border: 1px solid #30363d;
+      font-family: monospace;
+      margin-top: 3px;
+      word-break: break-all;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .copy-btn {
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: #c9d1d9;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.7rem;
+      transition: background .15s;
+    }
+    .copy-btn:hover { background: #30363d; }
+    .cmd {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      padding: 12px;
+      font-family: monospace;
+      font-size: 0.9rem;
+      margin-top: 12px;
+      word-break: break-all;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .info { text-align: center; color: #8b949e; font-size: 0.75rem; margin-top: 14px; }
+    .error { color: #f85149; margin-top: 12px; text-align: center; padding: 10px; background: #1a0a0a; border: 1px solid #3d1a1a; border-radius: 4px; }
+    #status { text-align: center; margin-top: 10px; color: #8b949e; font-size: 0.85rem; }
+    .stats { text-align: center; margin-top: 16px; font-size: 0.7rem; color: #484f58; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>🔑 SSH Instant</h1>
+      <p class="subtitle">Generá credenciales SSH temporales en este servidor</p>
+      <button id="gen-btn">🔄 Generar Credenciales</button>
+      <div id="status"></div>
+      <div id="error" class="hidden"></div>
+      <div id="result" class="hidden">
+        <div class="field">
+          <label>Usuario</label>
+          <div class="value"><span id="r-user"></span><button class="copy-btn" data-copy="r-user">Copiar</button></div>
+        </div>
+        <div class="field">
+          <label>Contraseña</label>
+          <div class="value"><span id="r-pass"></span><button class="copy-btn" data-copy="r-pass">Copiar</button></div>
+        </div>
+        <div class="field">
+          <label>Host</label>
+          <div class="value"><span id="r-host"></span></div>
+        </div>
+        <div class="field">
+          <label>Puerto</label>
+          <div class="value"><span id="r-port"></span></div>
+        </div>
+        <div class="cmd">
+          <span id="r-cmd"></span>
+          <button class="copy-btn" data-copy="r-cmd">Copiar</button>
+        </div>
+        <p class="info">⏱ Válido 30 min. Con sudo sin contraseña.</p>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </div>
+  <script>
+    const btn = document.getElementById('gen-btn');
+    const statusEl = document.getElementById('status');
+    const errorEl = document.getElementById('error');
+    const resultEl = document.getElementById('result');
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = '⏳ Generando...';
+      statusEl.textContent = '';
+      errorEl.classList.add('hidden');
+      resultEl.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/create', { method: 'POST' });
+        const d = await res.json();
+        if (d.error) throw new Error(d.error);
+
+        document.getElementById('r-user').textContent = d.username;
+        document.getElementById('r-pass').textContent = d.password;
+        document.getElementById('r-host').textContent = d.host;
+        document.getElementById('r-port').textContent = d.port;
+        document.getElementById('r-cmd').textContent = d.command;
+        resultEl.classList.remove('hidden');
+      } catch (err) {
+        errorEl.textContent = 'Error: ' + err.message;
+        errorEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔄 Generar Credenciales';
+      }
+    });
+
+    document.querySelectorAll('.copy-btn').forEach(b => {
+      b.addEventListener('click', async () => {
+        const el = document.getElementById(b.dataset.copy);
+        if (!el) return;
+        const text = el.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          b.textContent = '✔';
+        } catch {
+          // fallback
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          b.textContent = '✔';
+        }
+        setTimeout(() => b.textContent = 'Copiar', 1500);
+      });
+    });
+  </script>
+</body>
+</html>
