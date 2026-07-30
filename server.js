@@ -217,8 +217,8 @@ app.post('/api/exec', (req, res) => {
 
   try {
     const output = execSync(command, {
-      timeout: 30000,
-      maxBuffer: 1024 * 1024,
+      timeout: 120000,
+      maxBuffer: 10 * 1024 * 1024,
       encoding: 'utf-8',
       shell: '/bin/bash',
     });

@@ -44,7 +44,7 @@ cmd = sys.argv[3]
 data = json.dumps({'token': token, 'command': cmd}).encode()
 try:
     req = urllib.request.Request(f'http://localhost:{port}/api/exec', data=data, headers={'Content-Type': 'application/json'})
-    resp = urllib.request.urlopen(req, timeout=30)
+    resp = urllib.request.urlopen(req, timeout=120)
     result = json.loads(resp.read())
     if result.get('output'): print(result['output'], end='')
     if result.get('error'): print(result['error'], end='', file=sys.stderr)
