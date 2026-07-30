@@ -1,5 +1,6 @@
 const express = require('express');
 const http = require('http');
+const https = require('https');
 const { WebSocketServer } = require('ws');
 const net = require('net');
 const { execSync, exec } = require('child_process');
@@ -141,6 +142,27 @@ setInterval(() => {
     }
   }
 }, 5 * 60 * 1000);
+
+// ========== Self-ping para evitar sleep de Render ==========
+// Render free tier duerme después de 15 min sin tráfico externo
+// Pingueamos la URL externa para mantener el servicio despierto
+const RENDER_URL = process.env.RENDER_EXTERNAL_URL;
+function selfPing() {
+  if (!RENDER_URL) return;
+  const url = `${RENDER_URL}/health`;
+  https.get(url, { rejectUnauthorized: false }, (res) => {
+    console.log(`[keepalive] Ping OK (${res.statusCode})`);
+  }).on('error', (err) => {
+    console.log(`[keepalive] Ping falló: ${err.message}`);
+  });
+}
+if (RENDER_URL) {
+  setTimeout(() => selfPing(), 30000);
+  setInterval(() => selfPing(), 4 * 60 * 1000);
+  console.log(`[+] Keepalive cada 4 min a ${RENDER_URL}/health`);
+} else {
+  console.log(`[-] Keepalive desactivado (no hay RENDER_EXTERNAL_URL)`);
+}
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
