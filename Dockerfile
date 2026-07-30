@@ -5,10 +5,10 @@ RUN apk add --no-cache --update \
   openssh-sftp-server \
   nodejs \
   npm \
-  sslh \
   bash \
   sudo \
   shadow \
+  && apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/v3.19/community sslh \
   && ssh-keygen -A \
   && mkdir -p /run/sshd
 
