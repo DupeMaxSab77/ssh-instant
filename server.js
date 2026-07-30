@@ -3,7 +3,7 @@ const http = require('http');
 const https = require('https');
 const { WebSocketServer } = require('ws');
 const net = require('net');
-const { execSync, exec } = require('child_process');
+const { execSync, exec, spawn } = require('child_process');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
@@ -232,7 +232,9 @@ app.post('/api/exec', (req, res) => {
   }
 });
 
-// ========== WebSocket Tunnel raw a sshd ==========
+// ========== WebSocket router ==========
+// /tunnel/<token> → SSH tunnel (para ssh + websocat)
+// /term/<token>   → Terminal directa en browser (xterm.js)
 const wss = new WebSocketServer({ 
   server,
   perMessageDeflate: false,
@@ -240,46 +242,85 @@ const wss = new WebSocketServer({
 
 wss.on('connection', (ws, req) => {
   const url = new URL(req.url, 'http://localhost');
-  if (!url.pathname.startsWith('/tunnel/')) {
-    ws.close(4000, 'Path inválido');
+  const path = url.pathname;
+
+  // /tunnel/<token>
+  if (path.startsWith('/tunnel/')) {
+    const token = path.slice(8);
+    if (!token || !tokens.has(token)) {
+      ws.close(4001, 'Token inválido o expirado');
+      return;
+    }
+    const creds = tokens.get(token);
+    console.log(`[tunnel] ${creds.username} conectado`);
+
+    const tcp = net.createConnection(22, '127.0.0.1', () => {
+      console.log(`[tunnel] TCP a sshd establecido`);
+    });
+
+    tcp.on('data', (data) => {
+      if (ws.readyState === ws.OPEN) ws.send(data, { binary: true });
+    });
+    tcp.on('error', (err) => ws.close(4002, err.message));
+    tcp.on('end', () => ws.close());
+    tcp.on('close', () => ws.close());
+
+    ws.on('message', (data) => { if (tcp.writable) tcp.write(Buffer.from(data)); });
+    ws.on('close', () => tcp.destroy());
+    ws.on('error', () => tcp.destroy());
     return;
   }
-  const token = url.pathname.slice(8);
-  
-  if (!token || !tokens.has(token)) {
-    ws.close(4001, 'Token inválido o expirado');
+
+  // /term/<token> (terminal web directa)
+  if (path.startsWith('/term/')) {
+    const token = path.slice(6);
+    if (!token || !tokens.has(token)) {
+      ws.close(4001, 'Token inválido o expirado');
+      return;
+    }
+    const creds = tokens.get(token);
+    console.log(`[term] ${creds.username} conectado`);
+
+    // Spawnear shell con PTY
+    const shell = spawn('script', ['-q', '/dev/null', '-c', '/bin/bash -l'], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        TERM: 'xterm-256color',
+        USER: creds.username,
+        HOME: `/tmp/home/${creds.username}`,
+        SHELL: '/bin/bash',
+      }
+    });
+
+    shell.stdout.on('data', (data) => {
+      if (ws.readyState === ws.OPEN) ws.send(data, { binary: true });
+    });
+    shell.stderr.on('data', (data) => {
+      if (ws.readyState === ws.OPEN) ws.send(data, { binary: true });
+    });
+    shell.on('close', () => ws.close());
+
+    ws.on('message', (data) => {
+      if (shell.stdin.writable) {
+        // Resize message (JSON)
+        try {
+          const msg = JSON.parse(data.toString());
+          if (msg.type === 'resize') {
+            // Escape sequence para resize de terminal
+            shell.stdin.write(`\x1b[8;${msg.rows};${msg.cols}t`);
+            return;
+          }
+        } catch(e) {}
+        shell.stdin.write(Buffer.from(data));
+      }
+    });
+    ws.on('close', () => shell.kill());
+    ws.on('error', () => shell.kill());
     return;
   }
 
-  const creds = tokens.get(token);
-  console.log(`[tunnel] WebSocket conectado: ${creds.username}`);
-
-  const tcp = net.createConnection(22, '127.0.0.1', () => {
-    console.log(`[tunnel] TCP a sshd establecido`);
-  });
-
-  tcp.on('data', (data) => {
-    if (ws.readyState === ws.OPEN) {
-      ws.send(data, { binary: true });
-    }
-  });
-
-  tcp.on('error', (err) => {
-    console.error(`[tunnel] TCP error: ${err.message}`);
-    ws.close(4002, err.message);
-  });
-
-  tcp.on('end', () => { ws.close(); });
-  tcp.on('close', () => { ws.close(); });
-
-  ws.on('message', (data) => {
-    if (tcp.writable) {
-      tcp.write(Buffer.from(data));
-    }
-  });
-
-  ws.on('close', () => { tcp.destroy(); });
-  ws.on('error', () => { tcp.destroy(); });
+  ws.close(4000, 'Path inválido');
 });
 
 // ========== Health ==========

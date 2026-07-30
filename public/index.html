@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SSH Tunnel</title>
+  <title>SSH Terminal</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
     body {
@@ -11,122 +12,130 @@
       background: #0d1117;
       color: #c9d1d9;
       min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
+      padding: 10px;
     }
-    .container { max-width: 640px; width: 100%; }
+    .container { max-width: 1000px; width: 100%; margin: 0 auto; }
     .card {
       background: #161b22;
       border: 1px solid #30363d;
       border-radius: 8px;
-      padding: 24px;
-      margin-bottom: 16px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      padding: 20px;
+      margin-bottom: 12px;
     }
-    h1 { text-align: center; font-size: 1.2rem; margin-bottom: 4px; color: #58a6ff; }
-    .subtitle { text-align: center; color: #8b949e; margin-bottom: 16px; font-size: 0.8rem; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    h1 { text-align: center; font-size: 1.1rem; color: #58a6ff; margin-bottom: 10px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
     .tab {
-      flex: 1; padding: 8px; text-align: center; cursor: pointer;
+      padding: 6px 14px; cursor: pointer; font-size: 0.8rem;
       background: #0d1117; border: 1px solid #30363d; border-radius: 4px;
-      font-size: 0.8rem; color: #8b949e; transition: all .2s;
+      color: #8b949e; transition: all .2s;
     }
     .tab.active { background: #1f6feb; color: #fff; border-color: #1f6feb; }
     .tab-content { display: none; }
     .tab-content.active { display: block; }
-    label { color: #8b949e; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .5px; display: block; margin-bottom: 4px; }
+    label { color: #8b949e; font-size: 0.7rem; text-transform: uppercase; letter-spacing: .5px; display: block; margin-bottom: 3px; }
     input, button {
-      width: 100%; padding: 10px 12px; margin-bottom: 10px;
+      width: 100%; padding: 8px 10px; margin-bottom: 8px;
       background: #0d1117; border: 1px solid #30363d; color: #c9d1d9;
-      border-radius: 4px; font-family: inherit; font-size: 0.85rem;
+      border-radius: 4px; font-family: inherit; font-size: 0.8rem;
     }
     input:focus { outline: none; border-color: #58a6ff; }
     button {
       background: #238636; color: #fff; border: none; cursor: pointer;
-      font-weight: bold; font-size: 0.9rem; margin-bottom: 0;
+      font-weight: bold; font-size: 0.85rem; margin-bottom: 0;
     }
     button:hover { background: #2ea043; }
     button.danger { background: #da3633; }
     button.danger:hover { background: #f85149; }
-    button:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
     .hidden { display: none; }
-    .field { margin-bottom: 8px; }
     .value {
-      background: #0d1117; padding: 8px 10px; border-radius: 4px;
-      border: 1px solid #30363d; font-family: monospace; margin-top: 3px;
-      word-break: break-all; font-size: 0.8rem;
+      background: #0d1117; padding: 6px 8px; border-radius: 4px;
+      border: 1px solid #30363d; font-family: monospace; font-size: 0.75rem;
+      word-break: break-all; margin-top: 3px;
       display: flex; justify-content: space-between; align-items: center;
     }
     .copy-btn {
       background: #21262d; border: 1px solid #30363d; color: #c9d1d9;
-      padding: 2px 6px; border-radius: 3px; cursor: pointer; font-size: 0.65rem;
+      padding: 2px 6px; border-radius: 3px; cursor: pointer; font-size: 0.6rem;
       flex-shrink: 0;
     }
-    .copy-btn:hover { background: #30363d; }
     .cmd {
       background: #0d1117; border: 1px solid #30363d; border-radius: 4px;
-      padding: 10px; font-family: monospace; font-size: 0.7rem; margin-top: 10px;
+      padding: 8px; font-family: monospace; font-size: 0.65rem; margin-top: 8px;
       word-break: break-all;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
     }
-    .info { text-align: center; color: #8b949e; font-size: 0.7rem; margin-top: 10px; }
-    .success { color: #3fb950; text-align: center; margin-top: 8px; font-size: 0.85rem; }
-    .error { color: #f85149; margin-top: 8px; text-align: center; font-size: 0.85rem; padding: 8px; background: #1a0a0a; border: 1px solid #3d1a1a; border-radius: 4px; }
-    .user-list { margin-top: 12px; }
-    .user-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: #0d1117; border: 1px solid #21262d; border-radius: 4px; margin-bottom: 4px; font-size: 0.8rem; }
-    .user-item .del-btn { background: none; border: none; color: #f85149; cursor: pointer; font-size: 1rem; padding: 0 4px; width: auto; margin: 0; }
+    .info { color: #8b949e; font-size: 0.65rem; margin-top: 8px; text-align: center; }
+    .error { color: #f85149; margin-top: 6px; text-align: center; font-size: 0.8rem; padding: 6px; background: #1a0a0a; border: 1px solid #3d1a1a; border-radius: 4px; }
+    .success { color: #3fb950; text-align: center; margin-top: 6px; font-size: 0.8rem; }
+    .form-row { display: flex; gap: 8px; }
+    .form-row input { flex: 1; }
+
+    /* Terminal */
+    #terminal-container { width: 100%; height: 500px; background: #0d1117; border-radius: 4px; overflow: hidden; }
+    #terminal { width: 100%; height: 100%; }
+    #term-status { font-size: 0.7rem; color: #8b949e; text-align: center; padding: 4px; }
+
+    /* User list */
+    .user-item { display: flex; justify-content: space-between; padding: 4px 8px; background: #0d1117; border: 1px solid #21262d; border-radius: 4px; margin-bottom: 3px; font-size: 0.75rem; }
+    .del-btn { background: none; border: none; color: #f85149; cursor: pointer; padding: 0 4px; font-size: 0.9rem; width: auto; margin: 0; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
-      <h1>🔑 SSH Tunnel</h1>
-      <p class="subtitle">Conexión SSH vía WebSocket sobre HTTPS</p>
-
+      <h1>🔑 SSH Terminal</h1>
       <div class="tabs">
-        <div class="tab active" onclick="switchTab('temp')">⏱ Temporal</div>
-        <div class="tab" onclick="switchTab('perm')">📌 Permanente</div>
+        <div class="tab active" onclick="switchTab('terminal')">💻 Terminal</div>
+        <div class="tab" onclick="switchTab('creds')">🔐 Credenciales</div>
         <div class="tab" onclick="switchTab('admin')">⚙ Admin</div>
       </div>
 
-      <!-- TAB TEMPORAL -->
-      <div id="tab-temp" class="tab-content active">
-        <p style="font-size:0.8rem;color:#8b949e;margin-bottom:12px">Generá credenciales temporales válidas por 30 min</p>
-        <button id="gen-btn">🔄 Generar Temporal</button>
-        <div id="temp-error" class="error hidden"></div>
-        <div id="temp-result" class="hidden">
-          <div class="field"><label>Usuario</label><div class="value"><span id="r-user"></span><button class="copy-btn" data-copy="r-user">Copiar</button></div></div>
-          <div class="field"><label>Contraseña</label><div class="value"><span id="r-pass"></span><button class="copy-btn" data-copy="r-pass">Copiar</button></div></div>
-          <div class="cmd"><span id="r-cmd"></span><button class="copy-btn" data-copy="r-cmd">Copiar</button></div>
-          <p class="info">⏱ Expira en 30 min | <code>websocat --binary</code></p>
+      <!-- TAB TERMINAL -->
+      <div id="tab-terminal" class="tab-content active">
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <input type="text" id="term-token" placeholder="Token (generalo en Credenciales)" style="flex:1;font-size:0.7rem">
+          <button id="term-connect" style="width:auto;padding:8px 16px">Conectar</button>
+          <button id="term-disconnect" style="width:auto;padding:8px 16px;background:#da3633" class="hidden">Desconectar</button>
         </div>
+        <div id="terminal-container" style="border:1px solid #30363d">
+          <div id="terminal"></div>
+        </div>
+        <div id="term-status">Ingresá un token y conectá</div>
       </div>
 
-      <!-- TAB PERMANENTE -->
-      <div id="tab-perm" class="tab-content">
-        <p style="font-size:0.8rem;color:#8b949e;margin-bottom:12px">Creá un usuario con el nombre que quieras, sin expiración</p>
-        <input type="text" id="perm-user" placeholder="Nombre de usuario (ej: bauti)">
-        <input type="password" id="perm-pass" placeholder="Contraseña">
-        <button id="create-perm-btn">📌 Crear Usuario Permanente</button>
-        <div id="perm-error" class="error hidden"></div>
-        <div id="perm-success" class="success hidden"></div>
-        <div id="perm-result" class="hidden">
-          <div class="cmd"><span id="r-perm-cmd"></span><button class="copy-btn" data-copy="r-perm-cmd">Copiar</button></div>
-          <p class="info">📌 Permanente (vive hasta reinicio de Render)</p>
+      <!-- TAB CREDENCIALES -->
+      <div id="tab-creds" class="tab-content">
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button id="gen-btn" style="flex:1">🔄 Generar Temporal</button>
+          <button id="gen-perm-btn" style="flex:1;background:#1f6feb">📌 Crear Permanente</button>
+        </div>
+        <div id="gen-form" class="hidden" style="margin-top:8px">
+          <div class="form-row">
+            <input type="text" id="perm-user" placeholder="Usuario (ej: bauti)">
+            <input type="password" id="perm-pass" placeholder="Contraseña">
+          </div>
+          <button id="create-perm-btn" style="margin-top:4px">Crear</button>
+        </div>
+        <div id="cred-error" class="error hidden"></div>
+        <div id="cred-result" class="hidden" style="margin-top:8px">
+          <div class="value"><span id="r-user"></span><button class="copy-btn" data-copy="r-user">Copiar</button></div>
+          <div class="value" style="margin-top:4px"><span id="r-pass"></span><button class="copy-btn" data-copy="r-pass">Copiar</button></div>
+          <div class="value" style="margin-top:4px"><span id="r-token"></span><button class="copy-btn" data-copy="r-token">Copiar</button></div>
+          <div class="cmd"><span id="r-cmd"></span><button class="copy-btn" data-copy="r-cmd">Copiar</button></div>
+          <p class="info">👆 Copiá el token y pegalo en la pestaña Terminal</p>
         </div>
       </div>
 
       <!-- TAB ADMIN -->
       <div id="tab-admin" class="tab-content">
-        <p style="font-size:0.8rem;color:#8b949e;margin-bottom:12px">Usuarios creados (no incluye temporales)</p>
-        <div id="user-list" class="user-list"></div>
-        <button id="refresh-users" style="font-size:0.75rem;padding:6px;margin-top:8px">🔄 Refrescar</button>
+        <div id="user-list"></div>
+        <button id="refresh-users" style="font-size:0.7rem;padding:4px;margin-top:6px">🔄 Refrescar</button>
       </div>
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
   <script>
     // ===== TABS =====
     function switchTab(name) {
@@ -136,54 +145,156 @@
       document.getElementById(`tab-${name}`).classList.add('active');
     }
 
-    // ===== TEMPORAL =====
-    const genBtn = document.getElementById('gen-btn');
-    genBtn.addEventListener('click', async () => {
-      genBtn.disabled = true;
-      genBtn.textContent = '⏳...';
-      document.getElementById('temp-error').classList.add('hidden');
-      document.getElementById('temp-result').classList.add('hidden');
+    // ===== TERMINAL =====
+    let term = null;
+    let fitAddon = null;
+    let wsTerm = null;
 
+    function connectTerminal() {
+      const token = document.getElementById('term-token').value.trim();
+      if (!token) return;
+
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = `${protocol}//${location.host}/term/${token}`;
+
+      document.getElementById('term-status').textContent = 'Conectando...';
+      document.getElementById('term-connect').classList.add('hidden');
+      document.getElementById('term-disconnect').classList.remove('hidden');
+
+      // Inicializar xterm
+      if (term) term.dispose();
+      term = new Terminal({
+        cursorBlink: true,
+        cursorStyle: 'block',
+        fontSize: 13,
+        fontFamily: '"Courier New", monospace',
+        theme: {
+          background: '#0d1117', foreground: '#e6edf3',
+          cursor: '#e94560', selectionBackground: '#264f78',
+          black: '#484f58', red: '#ff7b72', green: '#3fb950',
+          yellow: '#d29922', blue: '#58a6ff', magenta: '#bc8cff',
+          cyan: '#39c5cf', white: '#b1bac4',
+          brightBlack: '#6e7681', brightRed: '#ffa198',
+          brightGreen: '#56d364', brightYellow: '#e3b341',
+          brightBlue: '#79c0ff', brightMagenta: '#d2a8ff',
+          brightCyan: '#56d4dd', brightWhite: '#f0f6fc',
+        },
+      });
+
+      fitAddon = new FitAddon.FitAddon();
+      term.loadAddon(fitAddon);
+      term.open(document.getElementById('terminal'));
+      fitAddon.fit();
+
+      term.focus();
+
+      // Conectar WebSocket
+      wsTerm = new WebSocket(url);
+      wsTerm.binaryType = 'arraybuffer';
+
+      wsTerm.onopen = () => {
+        document.getElementById('term-status').textContent = '🟢 Conectado';
+        // Enviar tamaño inicial
+        wsTerm.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
+      };
+
+      wsTerm.onmessage = (ev) => {
+        const data = ev.data;
+        if (typeof data === 'string') {
+          term.write(data);
+        } else {
+          term.write(new Uint8Array(data));
+        }
+      };
+
+      wsTerm.onclose = () => {
+        document.getElementById('term-status').textContent = '🔴 Desconectado';
+        document.getElementById('term-connect').classList.remove('hidden');
+        document.getElementById('term-disconnect').classList.add('hidden');
+        wsTerm = null;
+      };
+
+      wsTerm.onerror = () => {
+        document.getElementById('term-status').textContent = '🔴 Error de conexión';
+      };
+
+      // Input del usuario -> WebSocket
+      term.onData((data) => {
+        if (wsTerm && wsTerm.readyState === WebSocket.OPEN) {
+          wsTerm.send(data);
+        }
+      });
+
+      // Resize
+      term.onResize(({ cols, rows }) => {
+        if (wsTerm && wsTerm.readyState === WebSocket.OPEN) {
+          wsTerm.send(JSON.stringify({ type: 'resize', cols, rows }));
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (fitAddon) fitAddon.fit();
+      });
+    }
+
+    function disconnectTerminal() {
+      if (wsTerm) {
+        wsTerm.close();
+        wsTerm = null;
+      }
+      if (term) {
+        term.dispose();
+        term = null;
+      }
+      document.getElementById('term-status').textContent = '🔴 Desconectado';
+      document.getElementById('term-connect').classList.remove('hidden');
+      document.getElementById('term-disconnect').classList.add('hidden');
+    }
+
+    document.getElementById('term-connect').addEventListener('click', connectTerminal);
+    document.getElementById('term-disconnect').addEventListener('click', disconnectTerminal);
+    document.getElementById('term-token').addEventListener('keydown', (e) => { if (e.key === 'Enter') connectTerminal(); });
+
+    // ===== CREDENCIALES =====
+    function showCreds(d) {
+      document.getElementById('r-user').textContent = d.username;
+      document.getElementById('r-pass').textContent = d.password;
+      document.getElementById('r-token').textContent = d.token;
+      document.getElementById('r-cmd').textContent = d.command || '';
+      document.getElementById('cred-result').classList.remove('hidden');
+      // Auto-p render token en terminal
+      document.getElementById('term-token').value = d.token;
+    }
+
+    document.getElementById('gen-btn').addEventListener('click', async () => {
+      document.getElementById('gen-form').classList.add('hidden');
+      document.getElementById('cred-error').classList.add('hidden');
+      document.getElementById('cred-result').classList.add('hidden');
       try {
         const res = await fetch('/api/create', { method: 'POST' });
         const d = await res.json();
         if (d.error) throw new Error(d.error);
-        document.getElementById('r-user').textContent = d.username;
-        document.getElementById('r-pass').textContent = d.password;
-        document.getElementById('r-cmd').textContent = d.command;
-        document.getElementById('temp-result').classList.remove('hidden');
+        showCreds(d);
       } catch (err) {
-        const el = document.getElementById('temp-error');
-        el.textContent = 'Error: ' + err.message;
-        el.classList.remove('hidden');
-      } finally {
-        genBtn.disabled = false;
-        genBtn.textContent = '🔄 Generar Temporal';
+        document.getElementById('cred-error').textContent = 'Error: ' + err.message;
+        document.getElementById('cred-error').classList.remove('hidden');
       }
     });
 
-    // ===== PERMANENTE =====
+    document.getElementById('gen-perm-btn').addEventListener('click', () => {
+      document.getElementById('gen-form').classList.toggle('hidden');
+    });
+
     document.getElementById('create-perm-btn').addEventListener('click', async () => {
       const username = document.getElementById('perm-user').value.trim();
       const password = document.getElementById('perm-pass').value.trim();
-      const btn = document.getElementById('create-perm-btn');
-      const errorEl = document.getElementById('perm-error');
-      const successEl = document.getElementById('perm-success');
-      const resultEl = document.getElementById('perm-result');
-
-      errorEl.classList.add('hidden');
-      successEl.classList.add('hidden');
-      resultEl.classList.add('hidden');
-
+      document.getElementById('cred-error').classList.add('hidden');
+      document.getElementById('cred-result').classList.add('hidden');
       if (!username || !password) {
-        errorEl.textContent = 'Completá usuario y contraseña';
-        errorEl.classList.remove('hidden');
+        document.getElementById('cred-error').textContent = 'Completá usuario y contraseña';
+        document.getElementById('cred-error').classList.remove('hidden');
         return;
       }
-
-      btn.disabled = true;
-      btn.textContent = '⏳...';
-
       try {
         const res = await fetch('/api/create-user', {
           method: 'POST',
@@ -192,19 +303,13 @@
         });
         const d = await res.json();
         if (d.error) throw new Error(d.error);
-        document.getElementById('r-perm-cmd').textContent = d.command;
-        resultEl.classList.remove('hidden');
-        successEl.textContent = '✅ Usuario creado: ' + d.username;
-        successEl.classList.remove('hidden');
+        showCreds(d);
         document.getElementById('perm-user').value = '';
         document.getElementById('perm-pass').value = '';
         loadUsers();
       } catch (err) {
-        errorEl.textContent = 'Error: ' + err.message;
-        errorEl.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '📌 Crear Usuario Permanente';
+        document.getElementById('cred-error').textContent = 'Error: ' + err.message;
+        document.getElementById('cred-error').classList.remove('hidden');
       }
     });
 
@@ -215,17 +320,14 @@
         const res = await fetch('/api/users');
         const d = await res.json();
         if (!d.users || d.users.length === 0) {
-          list.innerHTML = '<div style="color:#484f58;text-align:center;padding:12px;font-size:0.8rem">No hay usuarios permanentes</div>';
+          list.innerHTML = '<div style="color:#484f58;text-align:center;padding:8px;font-size:0.75rem">Sin usuarios permanentes</div>';
           return;
         }
         list.innerHTML = d.users.map(u =>
-          `<div class="user-item">
-            <span>${u.username}</span>
-            <button class="del-btn" onclick="deleteUser('${u.username}')">✕</button>
-          </div>`
+          `<div class="user-item"><span>${u.username}</span><button class="del-btn" onclick="deleteUser('${u.username}')">✕</button></div>`
         ).join('');
       } catch(e) {
-        list.innerHTML = '<div class="error">Error cargando usuarios</div>';
+        list.innerHTML = '<div class="error">Error</div>';
       }
     }
 
@@ -234,9 +336,7 @@
       try {
         await fetch('/api/users/' + username, { method: 'DELETE' });
         loadUsers();
-      } catch(e) {
-        alert('Error al eliminar');
-      }
+      } catch(e) {}
     }
 
     document.getElementById('refresh-users').addEventListener('click', loadUsers);
