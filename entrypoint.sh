@@ -1,35 +1,27 @@
-#!/bin/bash
-
-# El puerto que Render expone externamente (lo asigna a $PORT internamente)
-# Render siempre enruta desde 443/80 hacia el $PORT del contenedor
-# Nosotros ponemos sslh a escuchar en $PORT y bifurca según protocolo
+#!/bin/sh
+set -e
 
 RENDER_PORT="${PORT:-443}"
 
-# Reescribir sslh.conf con el puerto dinámico
+# Generar config de sslh dinámica
 cat > /etc/sslh/sslh.conf <<EOF
+foreground: true;
 verbose: 0;
-foreground: false;
-inetd: false;
-numeric: false;
-transparent: false;
 timeout: 2;
-pidfile: "/var/run/sslh.pid";
-
-listen:
-(
+listen: (
   { host: "0.0.0.0"; port: "${RENDER_PORT}"; }
 );
-
-protocols:
-(
-  { name: "ssh"; service: "ssh"; host: "localhost"; port: "22"; },
+protocols: (
+  { name: "ssh";  service: "ssh";  host: "localhost"; port: "22";  },
   { name: "http"; service: "http"; host: "localhost"; port: "3000"; }
 );
 EOF
 
-# Pasar el puerto real a node para que lo muestre en la web
-export EXTERNAL_PORT="${RENDER_PORT}"
+echo "[+] Arrancando sshd..."
+/usr/sbin/sshd -e
 
-# Arrancar supervisor (que corre sshd + node + sslh)
-exec supervisord -c /etc/supervisord.conf -n
+echo "[+] Arrancando node (web)..."
+PORT=3000 node /app/server.js &
+
+echo "[+] Arrancando sslh en puerto ${RENDER_PORT}..."
+exec /usr/sbin/sslh -F /etc/sslh/sslh.conf
