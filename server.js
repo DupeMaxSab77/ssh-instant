@@ -60,6 +60,19 @@ function recreateSystemUsers() {
   console.log(`[+] Recreados ${Object.keys(persistentUsers).length} usuarios en el sistema`);
 }
 
+// Escribir token para que el comando 'roots' funcione
+function writeTokenFile(username, token) {
+  try {
+    const tokenDir = '/tmp';
+    const tokenFile = `${tokenDir}/.token-${username}`;
+    fs.writeFileSync(tokenFile, token);
+    fs.chmodSync(tokenFile, 0o600);
+    try { execSync(`chown ${username}:${username} ${tokenFile} 2>/dev/null`); } catch(e) {}
+  } catch(e) {
+    console.log(`[-] Error escribiendo token file: ${e.message}`);
+  }
+}
+
 // Limpiar usuarios temporales viejos al iniciar
 try {
   const tmpUsers = execSync("cat /etc/passwd | grep /tmp/home | cut -d: -f1").toString().trim().split('\n');
@@ -90,6 +103,7 @@ app.post('/api/create', (req, res) => {
     const token = crypto.randomBytes(16).toString('hex');
 
     tokens.set(token, { username, password, createdAt: Date.now() });
+    writeTokenFile(username, token);
 
     res.json({
       username,
@@ -147,6 +161,7 @@ app.post('/api/create-user', (req, res) => {
     const host = req.headers.host ? req.headers.host.split(':')[0] : 'localhost';
     const token = crypto.randomBytes(16).toString('hex');
     tokens.set(token, { username, password, permanent: true, createdAt: Date.now() });
+    writeTokenFile(username, token);
 
     res.json({
       username,
@@ -183,6 +198,38 @@ app.delete('/api/users/:username', (req, res) => {
   delete persistentUsers[username];
   saveUsers();
   res.json({ ok: true, message: `Usuario ${username} eliminado` });
+});
+
+// ========== API: Ejecutar comando como root ==========
+// Útil porque sudo no funciona con no_new_privs en Kubernetes
+// El user debe autenticarse con su token de SSH
+app.post('/api/exec', (req, res) => {
+  const { token, command } = req.body;
+  
+  if (!token || !command) {
+    return res.status(400).json({ error: 'Faltan token o command' });
+  }
+
+  const creds = tokens.get(token);
+  if (!creds) {
+    return res.status(401).json({ error: 'Token inválido o expirado' });
+  }
+
+  try {
+    const output = execSync(command, {
+      timeout: 30000,
+      maxBuffer: 1024 * 1024,
+      encoding: 'utf-8',
+      shell: '/bin/bash',
+    });
+    res.json({ output, exitCode: 0 });
+  } catch (err) {
+    res.json({ 
+      output: err.stdout || '',
+      error: err.stderr || err.message,
+      exitCode: err.status || 1 
+    });
+  }
 });
 
 // ========== WebSocket Tunnel raw a sshd ==========
