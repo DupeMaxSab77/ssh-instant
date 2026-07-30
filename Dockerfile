@@ -6,7 +6,6 @@ RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.24/community" >> /etc/apk/rep
   openssh-sftp-server \
   nodejs \
   npm \
-  sslh \
   bash \
   sudo \
   shadow \
@@ -20,7 +19,6 @@ COPY package.json server.js ./
 RUN npm install --production
 
 COPY public ./public
-
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

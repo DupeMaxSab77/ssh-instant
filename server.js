@@ -1,20 +1,29 @@
 const express = require('express');
+const http = require('http');
+const { WebSocketServer } = require('ws');
+const net = require('net');
 const { execSync, exec } = require('child_process');
 const crypto = require('crypto');
 const path = require('path');
 
 const app = express();
+const server = http.createServer(app);
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Limpiar usuarios viejos al iniciar
 try {
-  const users = execSync('cat /etc/passwd | grep /tmp/home | cut -d: -f1').toString().trim().split('\n');
+  const users = execSync("cat /etc/passwd | grep /tmp/home | cut -d: -f1").toString().trim().split('\n');
   users.filter(u => u).forEach(u => {
     try { execSync(`userdel -rf ${u} 2>/dev/null; rm -f /etc/sudoers.d/${u}`); } catch(e) {}
   });
 } catch(e) {}
 
+// Mapa de tokens -> credenciales
+const tokens = new Map();
+
+// ========== API: Crear usuario temporario ==========
 app.post('/api/create', (req, res) => {
   const username = 'u' + crypto.randomBytes(4).toString('hex');
   const password = crypto.randomBytes(16).toString('base64url');
@@ -26,20 +35,23 @@ app.post('/api/create', (req, res) => {
     execSync(`echo "${username} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${username}`);
 
     const host = req.headers.host ? req.headers.host.split(':')[0] : 'localhost';
-    // Render siempre expone en 443 (https) externamente
-    // Si el host header trae puerto, usamos ese; sino asumimos 443
-    const port = '443';
+    const token = crypto.randomBytes(16).toString('hex');
+
+    tokens.set(token, { username, password, createdAt: Date.now() });
 
     res.json({
       username,
       password,
       host,
-      port,
-      command: `ssh ${username}@${host} -p ${port}`
+      token,
+      command: `ssh -o "ProxyCommand=websocat wss://${host}/tunnel/${token}" ${username}@localhost`,
+      command_host: `ssh -o "ProxyCommand=websocat wss://${host}/tunnel/${token}" ${username}@${host}`,
+      expires: '30 minutos'
     });
 
-    // Expirar a los 30 minutos
+    // Autolimpiar a los 30 min
     setTimeout(() => {
+      tokens.delete(token);
       try {
         execSync(`userdel -rf ${username} 2>/dev/null; rm -f /etc/sudoers.d/${username}`);
       } catch(e) {}
@@ -50,16 +62,84 @@ app.post('/api/create', (req, res) => {
   }
 });
 
-app.get('/api/cleanup', (req, res) => {
-  try {
-    execSync('bash -c "for u in $(cat /etc/passwd | grep /tmp/home | cut -d: -f1); do userdel -rf $u 2>/dev/null; done; rm -f /etc/sudoers.d/u*"');
-    res.json({ ok: true });
-  } catch(e) {
-    res.json({ ok: true });
+// ========== WebSocket Tunnel raw a sshd ==========
+const wss = new WebSocketServer({ server });
+
+wss.on('connection', (ws, req) => {
+  // Solo aceptar conexiones a /tunnel/<token>
+  const url = new URL(req.url, 'http://localhost');
+  if (!url.pathname.startsWith('/tunnel/')) {
+    ws.close(4000, 'Path inválido');
+    return;
   }
+  const token = url.pathname.slice(8); // sacar /tunnel/
+  
+  if (!token || !tokens.has(token)) {
+    ws.close(4001, 'Token inválido o expirado');
+    return;
+  }
+
+  const creds = tokens.get(token);
+  console.log(`[tunnel] WebSocket conectado: ${creds.username}@${req.socket.remoteAddress}`);
+
+  // Conectar a sshd local
+  const tcp = net.createConnection(22, '127.0.0.1', () => {
+    console.log(`[tunnel] TCP a sshd establecido`);
+  });
+
+  // TCP -> WebSocket
+  tcp.on('data', (data) => {
+    if (ws.readyState === ws.OPEN) {
+      ws.send(data);
+    }
+  });
+
+  tcp.on('error', (err) => {
+    console.error(`[tunnel] TCP error: ${err.message}`);
+    ws.close(4002, err.message);
+  });
+
+  tcp.on('end', () => {
+    ws.close();
+  });
+
+  tcp.on('close', () => {
+    ws.close();
+  });
+
+  // WebSocket -> TCP
+  ws.on('message', (data) => {
+    if (tcp.writable) {
+      tcp.write(Buffer.from(data));
+    }
+  });
+
+  ws.on('close', () => {
+    tcp.destroy();
+  });
+
+  ws.on('error', () => {
+    tcp.destroy();
+  });
 });
 
+// ========== Health ==========
+app.get('/health', (req, res) => res.json({ ok: true }));
+
+// ========== Cleanup cada 5 min ==========
+setInterval(() => {
+  const now = Date.now();
+  for (const [token, creds] of tokens) {
+    if (now - creds.createdAt > 30 * 60 * 1000) {
+      tokens.delete(token);
+      try {
+        execSync(`userdel -rf ${creds.username} 2>/dev/null; rm -f /etc/sudoers.d/${creds.username}`);
+      } catch(e) {}
+    }
+  }
+}, 5 * 60 * 1000);
+
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[+] Web escuchando en puerto ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[+] Servidor en puerto ${PORT}`);
 });

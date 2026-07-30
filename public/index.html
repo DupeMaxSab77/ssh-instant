@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SSH Instantáneo</title>
+  <title>SSH Tunnel</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * { margin:0; padding:0; box-sizing:border-box; }
     body {
       font-family: 'Courier New', monospace;
       background: #0d1117;
@@ -15,7 +15,7 @@
       align-items: center;
       justify-content: center;
     }
-    .container { max-width: 520px; width: 100%; padding: 20px; }
+    .container { max-width: 600px; width: 100%; padding: 20px; }
     .card {
       background: #161b22;
       border: 1px solid #30363d;
@@ -26,21 +26,16 @@
     h1 { text-align: center; font-size: 1.4rem; margin-bottom: 6px; color: #58a6ff; }
     .subtitle { text-align: center; color: #8b949e; margin-bottom: 20px; font-size: 0.85rem; }
     button {
-      width: 100%;
-      padding: 14px;
-      background: #238636;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      font-size: 1rem;
-      font-weight: bold;
-      cursor: pointer;
-      transition: background .2s;
+      width: 100%; padding: 14px;
+      background: #238636; color: #fff;
+      border: none; border-radius: 6px;
+      font-size: 1rem; font-weight: bold;
+      cursor: pointer; transition: background .2s;
     }
     button:hover { background: #2ea043; }
     button:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
-    #result { margin-top: 20px; }
     #result.hidden, #error.hidden { display: none; }
+    #result { margin-top: 20px; }
     .field { margin-bottom: 10px; }
     .field label { color: #8b949e; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .5px; }
     .field .value {
@@ -51,47 +46,33 @@
       font-family: monospace;
       margin-top: 3px;
       word-break: break-all;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      display: flex; justify-content: space-between; align-items: center;
     }
     .copy-btn {
-      background: #21262d;
-      border: 1px solid #30363d;
-      color: #c9d1d9;
-      padding: 3px 8px;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 0.7rem;
-      transition: background .15s;
+      background: #21262d; border: 1px solid #30363d; color: #c9d1d9;
+      padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 0.7rem;
     }
     .copy-btn:hover { background: #30363d; }
     .cmd {
-      background: #0d1117;
-      border: 1px solid #30363d;
-      border-radius: 4px;
-      padding: 12px;
-      font-family: monospace;
-      font-size: 0.9rem;
-      margin-top: 12px;
+      background: #0d1117; border: 1px solid #30363d; border-radius: 4px;
+      padding: 12px; font-family: monospace; font-size: 0.8rem; margin-top: 12px;
       word-break: break-all;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      display: flex; justify-content: space-between; align-items: center;
     }
     .info { text-align: center; color: #8b949e; font-size: 0.75rem; margin-top: 14px; }
     .error { color: #f85149; margin-top: 12px; text-align: center; padding: 10px; background: #1a0a0a; border: 1px solid #3d1a1a; border-radius: 4px; }
-    #status { text-align: center; margin-top: 10px; color: #8b949e; font-size: 0.85rem; }
+    .step { margin-top: 16px; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 4px; font-size: 0.8rem; }
+    .step strong { color: #58a6ff; }
+    code { background: #1a1a2e; padding: 2px 6px; border-radius: 3px; font-size: 0.8rem; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
-      <h1>🔑 SSH Instant</h1>
-      <p class="subtitle">Generá credenciales SSH temporales en este servidor</p>
+      <h1>🔑 SSH Tunnel</h1>
+      <p class="subtitle">Generá credenciales y conectate vía WebSocket</p>
       <button id="gen-btn">🔄 Generar Credenciales</button>
-      <div id="status"></div>
-      <div id="error" class="hidden"></div>
+      <div id="error" class="error hidden"></div>
       <div id="result" class="hidden">
         <div class="field">
           <label>Usuario</label>
@@ -101,22 +82,23 @@
           <label>Contraseña</label>
           <div class="value"><span id="r-pass"></span><button class="copy-btn" data-copy="r-pass">Copiar</button></div>
         </div>
-        <div class="field">
-          <label>Host</label>
-          <div class="value"><span id="r-host"></span></div>
-        </div>
-        <div class="field">
-          <label>Puerto</label>
-          <div class="value"><span id="r-port"></span></div>
-        </div>
         <div class="cmd">
-          <span id="r-cmd"></span>
-          <button class="copy-btn" data-copy="r-cmd">Copiar</button>
+          <span id="r-cmd" style="font-size:0.75rem"></span>
+          <button class="copy-btn" data-copy="r-cmd" style="flex-shrink:0">Copiar</button>
         </div>
-        <p class="info">⏱ Válido 30 min | Puerto 443 (SSL)</p>
+        <div class="step">
+          <strong>Requisito:</strong> necesitás <code>websocat</code> instalado:<br>
+          <span style="font-size:0.75rem">
+            Linux: <code>sudo apt install websocat</code> o <code>cargo install websocat</code><br>
+            macOS: <code>brew install websocat</code><br>
+            Windows: <code>scoop install websocat</code>
+          </span>
+        </div>
+        <p class="info">⏱ Válido 30 min | Conexión vía WebSocket sobre HTTPS</p>
       </div>
     </div>
   </div>
+  <script src="/socket.io/socket.io.js"></script>
   <script>
     const btn = document.getElementById('gen-btn');
     const errorEl = document.getElementById('error');
@@ -135,8 +117,6 @@
 
         document.getElementById('r-user').textContent = d.username;
         document.getElementById('r-pass').textContent = d.password;
-        document.getElementById('r-host').textContent = d.host;
-        document.getElementById('r-port').textContent = d.port;
         document.getElementById('r-cmd').textContent = d.command;
         resultEl.classList.remove('hidden');
       } catch (err) {
@@ -152,13 +132,12 @@
       b.addEventListener('click', async () => {
         const el = document.getElementById(b.dataset.copy);
         if (!el) return;
-        const text = el.textContent;
         try {
-          await navigator.clipboard.writeText(text);
+          await navigator.clipboard.writeText(el.textContent);
           b.textContent = '✔';
         } catch {
           const ta = document.createElement('textarea');
-          ta.value = text;
+          ta.value = el.textContent;
           document.body.appendChild(ta);
           ta.select();
           document.execCommand('copy');
