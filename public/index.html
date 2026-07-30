@@ -82,7 +82,6 @@
     .info { text-align: center; color: #8b949e; font-size: 0.75rem; margin-top: 14px; }
     .error { color: #f85149; margin-top: 12px; text-align: center; padding: 10px; background: #1a0a0a; border: 1px solid #3d1a1a; border-radius: 4px; }
     #status { text-align: center; margin-top: 10px; color: #8b949e; font-size: 0.85rem; }
-    .stats { text-align: center; margin-top: 16px; font-size: 0.7rem; color: #484f58; }
   </style>
 </head>
 <body>
@@ -114,21 +113,18 @@
           <span id="r-cmd"></span>
           <button class="copy-btn" data-copy="r-cmd">Copiar</button>
         </div>
-        <p class="info">⏱ Válido 30 min. Con sudo sin contraseña.</p>
+        <p class="info">⏱ Válido 30 min | Puerto 443 (SSL)</p>
       </div>
-      <div class="stats" id="stats"></div>
     </div>
   </div>
   <script>
     const btn = document.getElementById('gen-btn');
-    const statusEl = document.getElementById('status');
     const errorEl = document.getElementById('error');
     const resultEl = document.getElementById('result');
 
     btn.addEventListener('click', async () => {
       btn.disabled = true;
       btn.textContent = '⏳ Generando...';
-      statusEl.textContent = '';
       errorEl.classList.add('hidden');
       resultEl.classList.add('hidden');
 
@@ -161,7 +157,6 @@
           await navigator.clipboard.writeText(text);
           b.textContent = '✔';
         } catch {
-          // fallback
           const ta = document.createElement('textarea');
           ta.value = text;
           document.body.appendChild(ta);
