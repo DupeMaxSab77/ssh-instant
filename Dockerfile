@@ -9,6 +9,8 @@ RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.24/community" >> /etc/apk/rep
   bash \
   sudo \
   shadow \
+  python3 \
+  curl \
   && ssh-keygen -A \
   && mkdir -p /run/sshd /data
 

@@ -18,38 +18,41 @@ EOF
 mkdir -p /etc/bash
 grep -q "sshbox" /etc/bash/bashrc 2>/dev/null || echo 'source /etc/profile.d/sshbox.sh' >> /etc/bash/bashrc
 
-# Crear comando 'roots' para ejecutar cosas como root (porque sudo no funciona con no_new_privs)
+# Crear comando 'roots' para ejecutar como root (porque sudo no funciona con no_new_privs)
+# Usa el token guardado en /tmp/.token-<user> y llama a la API local
 cat > /usr/local/bin/roots << 'ROOTS'
 #!/bin/bash
 TOKEN_FILE="/tmp/.token-$(whoami)"
 if [ ! -f "$TOKEN_FILE" ]; then
-  echo "Error: No se encontró token. Generá credenciales en la web primero."
+  echo "Error: No se encontró token. Generá credenciales en la web primero." >&2
   exit 1
 fi
 TOKEN=$(cat "$TOKEN_FILE")
 CMD="$*"
 if [ -z "$CMD" ]; then
-  echo "Uso: roots <comando>"
-  echo "Ej: roots npm i -g opencode-ai"
+  echo "Uso: roots <comando>" >&2
+  echo "Ej: roots npm i -g opencode-ai" >&2
   exit 1
 fi
-HOST="${HOSTNAME:-localhost}"
-RESP=$(curl -sf -X POST "http://localhost:${PORT:-3000}/api/exec" \
-  -H "Content-Type: application/json" \
-  -d "{\"token\":\"$TOKEN\",\"command\":\"$(echo "$CMD" | sed 's/"/\\"/g')\"}" 2>/dev/null)
-if [ $? -ne 0 ]; then
-  echo "Error: No se pudo conectar con el servidor"
-  exit 1
-fi
-echo "$RESP" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-if d.get('output'): print(d['output'], end='')
-if d.get('error'): print(d['error'], end='', file=sys.stderr)
-exit(d.get('exitCode', 1))
-" 2>/dev/null || echo "$RESP"
-ROOTS
-chmod +x /usr/local/bin/roots
+
+# Llamar a la API con Python (urllib viene incluido)
+python3 -c "
+import json, urllib.request, sys, os
+port = os.environ.get('PORT', '3000')
+token = sys.argv[1]
+cmd = sys.argv[2]
+data = json.dumps({'token': token, 'command': cmd}).encode()
+try:
+    req = urllib.request.Request(f'http://localhost:{port}/api/exec', data=data, headers={'Content-Type': 'application/json'})
+    resp = urllib.request.urlopen(req, timeout=30)
+    result = json.loads(resp.read())
+    if result.get('output'): print(result['output'], end='')
+    if result.get('error'): print(result['error'], end='', file=sys.stderr)
+    exit(result.get('exitCode', 0))
+except Exception as e:
+    print(f'Error: {e}', file=sys.stderr)
+    exit(1)
+" "$TOKEN" "$CMD"
 
 echo "[+] Hostname: sshbox | Comando 'roots' listo"
 echo "[+] Arrancando sshd..."
