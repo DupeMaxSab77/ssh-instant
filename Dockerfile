@@ -10,7 +10,7 @@ RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.24/community" >> /etc/apk/rep
   sudo \
   shadow \
   && ssh-keygen -A \
-  && mkdir -p /run/sshd
+  && mkdir -p /run/sshd /data
 
 COPY sshd_config /etc/ssh/sshd_config
 

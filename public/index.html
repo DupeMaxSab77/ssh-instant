@@ -14,120 +14,235 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 20px;
     }
-    .container { max-width: 600px; width: 100%; padding: 20px; }
+    .container { max-width: 640px; width: 100%; }
     .card {
       background: #161b22;
       border: 1px solid #30363d;
       border-radius: 8px;
-      padding: 30px;
+      padding: 24px;
+      margin-bottom: 16px;
       box-shadow: 0 8px 24px rgba(0,0,0,0.4);
     }
-    h1 { text-align: center; font-size: 1.4rem; margin-bottom: 6px; color: #58a6ff; }
-    .subtitle { text-align: center; color: #8b949e; margin-bottom: 20px; font-size: 0.85rem; }
+    h1 { text-align: center; font-size: 1.2rem; margin-bottom: 4px; color: #58a6ff; }
+    .subtitle { text-align: center; color: #8b949e; margin-bottom: 16px; font-size: 0.8rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      flex: 1; padding: 8px; text-align: center; cursor: pointer;
+      background: #0d1117; border: 1px solid #30363d; border-radius: 4px;
+      font-size: 0.8rem; color: #8b949e; transition: all .2s;
+    }
+    .tab.active { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    label { color: #8b949e; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .5px; display: block; margin-bottom: 4px; }
+    input, button {
+      width: 100%; padding: 10px 12px; margin-bottom: 10px;
+      background: #0d1117; border: 1px solid #30363d; color: #c9d1d9;
+      border-radius: 4px; font-family: inherit; font-size: 0.85rem;
+    }
+    input:focus { outline: none; border-color: #58a6ff; }
     button {
-      width: 100%; padding: 14px;
-      background: #238636; color: #fff;
-      border: none; border-radius: 6px;
-      font-size: 1rem; font-weight: bold;
-      cursor: pointer; transition: background .2s;
+      background: #238636; color: #fff; border: none; cursor: pointer;
+      font-weight: bold; font-size: 0.9rem; margin-bottom: 0;
     }
     button:hover { background: #2ea043; }
+    button.danger { background: #da3633; }
+    button.danger:hover { background: #f85149; }
     button:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
-    #result.hidden, #error.hidden { display: none; }
-    #result { margin-top: 20px; }
-    .field { margin-bottom: 10px; }
-    .field label { color: #8b949e; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .5px; }
-    .field .value {
-      background: #0d1117;
-      padding: 10px 12px;
-      border-radius: 4px;
-      border: 1px solid #30363d;
-      font-family: monospace;
-      margin-top: 3px;
-      word-break: break-all;
+    .hidden { display: none; }
+    .field { margin-bottom: 8px; }
+    .value {
+      background: #0d1117; padding: 8px 10px; border-radius: 4px;
+      border: 1px solid #30363d; font-family: monospace; margin-top: 3px;
+      word-break: break-all; font-size: 0.8rem;
       display: flex; justify-content: space-between; align-items: center;
     }
     .copy-btn {
       background: #21262d; border: 1px solid #30363d; color: #c9d1d9;
-      padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 0.7rem;
+      padding: 2px 6px; border-radius: 3px; cursor: pointer; font-size: 0.65rem;
+      flex-shrink: 0;
     }
     .copy-btn:hover { background: #30363d; }
     .cmd {
       background: #0d1117; border: 1px solid #30363d; border-radius: 4px;
-      padding: 12px; font-family: monospace; font-size: 0.8rem; margin-top: 12px;
+      padding: 10px; font-family: monospace; font-size: 0.7rem; margin-top: 10px;
       word-break: break-all;
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-    .info { text-align: center; color: #8b949e; font-size: 0.75rem; margin-top: 14px; }
-    .error { color: #f85149; margin-top: 12px; text-align: center; padding: 10px; background: #1a0a0a; border: 1px solid #3d1a1a; border-radius: 4px; }
-    .step { margin-top: 16px; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 4px; font-size: 0.8rem; }
-    .step strong { color: #58a6ff; }
-    code { background: #1a1a2e; padding: 2px 6px; border-radius: 3px; font-size: 0.8rem; }
+    .info { text-align: center; color: #8b949e; font-size: 0.7rem; margin-top: 10px; }
+    .success { color: #3fb950; text-align: center; margin-top: 8px; font-size: 0.85rem; }
+    .error { color: #f85149; margin-top: 8px; text-align: center; font-size: 0.85rem; padding: 8px; background: #1a0a0a; border: 1px solid #3d1a1a; border-radius: 4px; }
+    .user-list { margin-top: 12px; }
+    .user-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: #0d1117; border: 1px solid #21262d; border-radius: 4px; margin-bottom: 4px; font-size: 0.8rem; }
+    .user-item .del-btn { background: none; border: none; color: #f85149; cursor: pointer; font-size: 1rem; padding: 0 4px; width: auto; margin: 0; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
       <h1>🔑 SSH Tunnel</h1>
-      <p class="subtitle">Generá credenciales y conectate vía WebSocket</p>
-      <button id="gen-btn">🔄 Generar Credenciales</button>
-      <div id="error" class="error hidden"></div>
-      <div id="result" class="hidden">
-        <div class="field">
-          <label>Usuario</label>
-          <div class="value"><span id="r-user"></span><button class="copy-btn" data-copy="r-user">Copiar</button></div>
+      <p class="subtitle">Conexión SSH vía WebSocket sobre HTTPS</p>
+
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('temp')">⏱ Temporal</div>
+        <div class="tab" onclick="switchTab('perm')">📌 Permanente</div>
+        <div class="tab" onclick="switchTab('admin')">⚙ Admin</div>
+      </div>
+
+      <!-- TAB TEMPORAL -->
+      <div id="tab-temp" class="tab-content active">
+        <p style="font-size:0.8rem;color:#8b949e;margin-bottom:12px">Generá credenciales temporales válidas por 30 min</p>
+        <button id="gen-btn">🔄 Generar Temporal</button>
+        <div id="temp-error" class="error hidden"></div>
+        <div id="temp-result" class="hidden">
+          <div class="field"><label>Usuario</label><div class="value"><span id="r-user"></span><button class="copy-btn" data-copy="r-user">Copiar</button></div></div>
+          <div class="field"><label>Contraseña</label><div class="value"><span id="r-pass"></span><button class="copy-btn" data-copy="r-pass">Copiar</button></div></div>
+          <div class="cmd"><span id="r-cmd"></span><button class="copy-btn" data-copy="r-cmd">Copiar</button></div>
+          <p class="info">⏱ Expira en 30 min | <code>websocat --binary</code></p>
         </div>
-        <div class="field">
-          <label>Contraseña</label>
-          <div class="value"><span id="r-pass"></span><button class="copy-btn" data-copy="r-pass">Copiar</button></div>
+      </div>
+
+      <!-- TAB PERMANENTE -->
+      <div id="tab-perm" class="tab-content">
+        <p style="font-size:0.8rem;color:#8b949e;margin-bottom:12px">Creá un usuario con el nombre que quieras, sin expiración</p>
+        <input type="text" id="perm-user" placeholder="Nombre de usuario (ej: bauti)">
+        <input type="password" id="perm-pass" placeholder="Contraseña">
+        <button id="create-perm-btn">📌 Crear Usuario Permanente</button>
+        <div id="perm-error" class="error hidden"></div>
+        <div id="perm-success" class="success hidden"></div>
+        <div id="perm-result" class="hidden">
+          <div class="cmd"><span id="r-perm-cmd"></span><button class="copy-btn" data-copy="r-perm-cmd">Copiar</button></div>
+          <p class="info">📌 Permanente (vive hasta reinicio de Render)</p>
         </div>
-        <div class="cmd">
-          <span id="r-cmd" style="font-size:0.75rem"></span>
-          <button class="copy-btn" data-copy="r-cmd" style="flex-shrink:0">Copiar</button>
-        </div>
-        <div class="step">
-          <strong>Requisito:</strong> necesitás <code>websocat</code> instalado:<br>
-          <span style="font-size:0.75rem">
-            Linux: <code>sudo apt install websocat</code> o <code>cargo install websocat</code><br>
-            macOS: <code>brew install websocat</code><br>
-            Windows: <code>scoop install websocat</code>
-          </span>
-        </div>
-        <p class="info">⏱ Válido 30 min | Conexión vía WebSocket sobre HTTPS</p>
+      </div>
+
+      <!-- TAB ADMIN -->
+      <div id="tab-admin" class="tab-content">
+        <p style="font-size:0.8rem;color:#8b949e;margin-bottom:12px">Usuarios creados (no incluye temporales)</p>
+        <div id="user-list" class="user-list"></div>
+        <button id="refresh-users" style="font-size:0.75rem;padding:6px;margin-top:8px">🔄 Refrescar</button>
       </div>
     </div>
   </div>
-  <script src="/socket.io/socket.io.js"></script>
-  <script>
-    const btn = document.getElementById('gen-btn');
-    const errorEl = document.getElementById('error');
-    const resultEl = document.getElementById('result');
 
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      btn.textContent = '⏳ Generando...';
-      errorEl.classList.add('hidden');
-      resultEl.classList.add('hidden');
+  <script>
+    // ===== TABS =====
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelector(`.tab[onclick*="'${name}'"]`).classList.add('active');
+      document.getElementById(`tab-${name}`).classList.add('active');
+    }
+
+    // ===== TEMPORAL =====
+    const genBtn = document.getElementById('gen-btn');
+    genBtn.addEventListener('click', async () => {
+      genBtn.disabled = true;
+      genBtn.textContent = '⏳...';
+      document.getElementById('temp-error').classList.add('hidden');
+      document.getElementById('temp-result').classList.add('hidden');
 
       try {
         const res = await fetch('/api/create', { method: 'POST' });
         const d = await res.json();
         if (d.error) throw new Error(d.error);
-
         document.getElementById('r-user').textContent = d.username;
         document.getElementById('r-pass').textContent = d.password;
         document.getElementById('r-cmd').textContent = d.command;
+        document.getElementById('temp-result').classList.remove('hidden');
+      } catch (err) {
+        const el = document.getElementById('temp-error');
+        el.textContent = 'Error: ' + err.message;
+        el.classList.remove('hidden');
+      } finally {
+        genBtn.disabled = false;
+        genBtn.textContent = '🔄 Generar Temporal';
+      }
+    });
+
+    // ===== PERMANENTE =====
+    document.getElementById('create-perm-btn').addEventListener('click', async () => {
+      const username = document.getElementById('perm-user').value.trim();
+      const password = document.getElementById('perm-pass').value.trim();
+      const btn = document.getElementById('create-perm-btn');
+      const errorEl = document.getElementById('perm-error');
+      const successEl = document.getElementById('perm-success');
+      const resultEl = document.getElementById('perm-result');
+
+      errorEl.classList.add('hidden');
+      successEl.classList.add('hidden');
+      resultEl.classList.add('hidden');
+
+      if (!username || !password) {
+        errorEl.textContent = 'Completá usuario y contraseña';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '⏳...';
+
+      try {
+        const res = await fetch('/api/create-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const d = await res.json();
+        if (d.error) throw new Error(d.error);
+        document.getElementById('r-perm-cmd').textContent = d.command;
         resultEl.classList.remove('hidden');
+        successEl.textContent = '✅ Usuario creado: ' + d.username;
+        successEl.classList.remove('hidden');
+        document.getElementById('perm-user').value = '';
+        document.getElementById('perm-pass').value = '';
+        loadUsers();
       } catch (err) {
         errorEl.textContent = 'Error: ' + err.message;
         errorEl.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = '🔄 Generar Credenciales';
+        btn.textContent = '📌 Crear Usuario Permanente';
       }
     });
 
+    // ===== ADMIN =====
+    async function loadUsers() {
+      const list = document.getElementById('user-list');
+      try {
+        const res = await fetch('/api/users');
+        const d = await res.json();
+        if (!d.users || d.users.length === 0) {
+          list.innerHTML = '<div style="color:#484f58;text-align:center;padding:12px;font-size:0.8rem">No hay usuarios permanentes</div>';
+          return;
+        }
+        list.innerHTML = d.users.map(u =>
+          `<div class="user-item">
+            <span>${u.username}</span>
+            <button class="del-btn" onclick="deleteUser('${u.username}')">✕</button>
+          </div>`
+        ).join('');
+      } catch(e) {
+        list.innerHTML = '<div class="error">Error cargando usuarios</div>';
+      }
+    }
+
+    async function deleteUser(username) {
+      if (!confirm(`Eliminar ${username}?`)) return;
+      try {
+        await fetch('/api/users/' + username, { method: 'DELETE' });
+        loadUsers();
+      } catch(e) {
+        alert('Error al eliminar');
+      }
+    }
+
+    document.getElementById('refresh-users').addEventListener('click', loadUsers);
+    loadUsers();
+
+    // ===== COPY =====
     document.querySelectorAll('.copy-btn').forEach(b => {
       b.addEventListener('click', async () => {
         const el = document.getElementById(b.dataset.copy);

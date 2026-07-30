@@ -6,6 +6,7 @@ const net = require('net');
 const { execSync, exec } = require('child_process');
 const crypto = require('crypto');
 const path = require('path');
+const fs = require('fs');
 
 const app = express();
 const server = http.createServer(app);
@@ -13,18 +14,68 @@ const server = http.createServer(app);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Limpiar usuarios viejos al iniciar
+// ========== Persistencia de usuarios ==========
+const USERS_FILE = '/data/users.json';
+let persistentUsers = {};  // username -> { password, createdAt }
+
+// Cargar usuarios persistentes del archivo
+function loadUsers() {
+  try {
+    if (fs.existsSync(USERS_FILE)) {
+      const data = fs.readFileSync(USERS_FILE, 'utf-8');
+      persistentUsers = JSON.parse(data);
+      console.log(`[+] Cargados ${Object.keys(persistentUsers).length} usuarios persistentes`);
+    }
+  } catch(e) {
+    console.log(`[-] Error cargando usuarios: ${e.message}`);
+  }
+}
+
+// Guardar usuarios persistentes
+function saveUsers() {
+  try {
+    const dir = path.dirname(USERS_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(USERS_FILE, JSON.stringify(persistentUsers, null, 2));
+  } catch(e) {
+    console.log(`[-] Error guardando usuarios: ${e.message}`);
+  }
+}
+
+// Recrear usuarios del sistema desde el archivo
+function recreateSystemUsers() {
+  for (const [username, data] of Object.entries(persistentUsers)) {
+    try {
+      execSync(`id ${username} 2>/dev/null && userdel -rf ${username} 2>/dev/null; true`);
+      execSync(`useradd -m -d /tmp/home/${username} -s /bin/bash ${username} 2>&1`);
+      execSync(`echo "${username}:${data.password}" | chpasswd 2>&1`);
+      execSync(`mkdir -p /tmp/home/${username} && chown ${username}:${username} /tmp/home/${username}`);
+      execSync(`echo "${username} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${username}`);
+    } catch(e) {
+      console.log(`[-] Error recreando usuario ${username}: ${e.message}`);
+    }
+  }
+  console.log(`[+] Recreados ${Object.keys(persistentUsers).length} usuarios en el sistema`);
+}
+
+// Limpiar usuarios temporales viejos al iniciar
 try {
-  const users = execSync("cat /etc/passwd | grep /tmp/home | cut -d: -f1").toString().trim().split('\n');
-  users.filter(u => u).forEach(u => {
+  const tmpUsers = execSync("cat /etc/passwd | grep /tmp/home | cut -d: -f1").toString().trim().split('\n');
+  tmpUsers.filter(u => u).forEach(u => {
     try { execSync(`userdel -rf ${u} 2>/dev/null; rm -f /etc/sudoers.d/${u}`); } catch(e) {}
   });
 } catch(e) {}
 
-// Mapa de tokens -> credenciales
+// Cargar y recrear persistentes
+loadUsers();
+recreateSystemUsers();
+
+// ========== Mapa de tokens (sesiones temporales) ==========
 const tokens = new Map();
 
-// ========== API: Crear usuario temporario ==========
+// ========== API: Crear usuario temporario (random, expira) ==========
 app.post('/api/create', (req, res) => {
   const username = 'u' + crypto.randomBytes(4).toString('hex');
   const password = crypto.randomBytes(16).toString('base64url');
@@ -63,20 +114,90 @@ app.post('/api/create', (req, res) => {
   }
 });
 
+// ========== API: Crear usuario personalizado (permanente) ==========
+app.post('/api/create-user', (req, res) => {
+  const { username, password } = req.body;
+
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Faltan username o password' });
+  }
+  if (!/^[a-zA-Z0-9_][a-zA-Z0-9_-]{2,31}$/.test(username)) {
+    return res.status(400).json({ error: 'Username inválido (solo letras, números, _, -)' });
+  }
+  if (password.length < 4) {
+    return res.status(400).json({ error: 'Password muy corta (mín 4 caracteres)' });
+  }
+  if (persistentUsers[username]) {
+    return res.status(409).json({ error: 'El usuario ya existe' });
+  }
+
+  try {
+    execSync(`id ${username} 2>/dev/null && userdel -rf ${username} 2>/dev/null; true`);
+    execSync(`useradd -m -d /tmp/home/${username} -s /bin/bash ${username} 2>&1`);
+    execSync(`echo "${username}:${password}" | chpasswd 2>&1`);
+    execSync(`mkdir -p /tmp/home/${username} && chown ${username}:${username} /tmp/home/${username}`);
+    execSync(`echo "${username} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${username}`);
+
+    persistentUsers[username] = {
+      password,
+      createdAt: Date.now()
+    };
+    saveUsers();
+
+    const host = req.headers.host ? req.headers.host.split(':')[0] : 'localhost';
+    const token = crypto.randomBytes(16).toString('hex');
+    tokens.set(token, { username, password, permanent: true, createdAt: Date.now() });
+
+    res.json({
+      username,
+      password,
+      host,
+      token,
+      command: `ssh -o "ProxyCommand=websocat --binary wss://${host}/tunnel/${token}" ${username}@localhost`,
+      permanent: true,
+      message: 'Usuario creado permanentemente (vive hasta reinicio de Render)'
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ========== API: Listar usuarios persistentes ==========
+app.get('/api/users', (req, res) => {
+  const users = Object.entries(persistentUsers).map(([name, data]) => ({
+    username: name,
+    createdAt: data.createdAt,
+  }));
+  res.json({ users });
+});
+
+// ========== API: Eliminar usuario persistente ==========
+app.delete('/api/users/:username', (req, res) => {
+  const { username } = req.params;
+  if (!persistentUsers[username]) {
+    return res.status(404).json({ error: 'Usuario no encontrado' });
+  }
+  try {
+    execSync(`userdel -rf ${username} 2>/dev/null; rm -f /etc/sudoers.d/${username}`);
+  } catch(e) {}
+  delete persistentUsers[username];
+  saveUsers();
+  res.json({ ok: true, message: `Usuario ${username} eliminado` });
+});
+
 // ========== WebSocket Tunnel raw a sshd ==========
 const wss = new WebSocketServer({ 
   server,
-  perMessageDeflate: false,  // Deshabilitar compresión (corrompe binario SSH)
+  perMessageDeflate: false,
 });
 
 wss.on('connection', (ws, req) => {
-  // Solo aceptar conexiones a /tunnel/<token>
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/tunnel/')) {
     ws.close(4000, 'Path inválido');
     return;
   }
-  const token = url.pathname.slice(8); // sacar /tunnel/
+  const token = url.pathname.slice(8);
   
   if (!token || !tokens.has(token)) {
     ws.close(4001, 'Token inválido o expirado');
@@ -84,14 +205,12 @@ wss.on('connection', (ws, req) => {
   }
 
   const creds = tokens.get(token);
-  console.log(`[tunnel] WebSocket conectado: ${creds.username}@${req.socket.remoteAddress}`);
+  console.log(`[tunnel] WebSocket conectado: ${creds.username}`);
 
-  // Conectar a sshd local
   const tcp = net.createConnection(22, '127.0.0.1', () => {
     console.log(`[tunnel] TCP a sshd establecido`);
   });
 
-  // TCP -> WebSocket (enviar siempre como binario)
   tcp.on('data', (data) => {
     if (ws.readyState === ws.OPEN) {
       ws.send(data, { binary: true });
@@ -103,37 +222,27 @@ wss.on('connection', (ws, req) => {
     ws.close(4002, err.message);
   });
 
-  tcp.on('end', () => {
-    ws.close();
-  });
+  tcp.on('end', () => { ws.close(); });
+  tcp.on('close', () => { ws.close(); });
 
-  tcp.on('close', () => {
-    ws.close();
-  });
-
-  // WebSocket -> TCP
   ws.on('message', (data) => {
     if (tcp.writable) {
       tcp.write(Buffer.from(data));
     }
   });
 
-  ws.on('close', () => {
-    tcp.destroy();
-  });
-
-  ws.on('error', () => {
-    tcp.destroy();
-  });
+  ws.on('close', () => { tcp.destroy(); });
+  ws.on('error', () => { tcp.destroy(); });
 });
 
 // ========== Health ==========
-app.get('/health', (req, res) => res.json({ ok: true }));
+app.get('/health', (req, res) => res.json({ ok: true, hostname: require('os').hostname() }));
 
-// ========== Cleanup cada 5 min ==========
+// ========== Cleanup temporales cada 5 min ==========
 setInterval(() => {
   const now = Date.now();
   for (const [token, creds] of tokens) {
+    if (creds.permanent) continue; // no tocar usuarios permanentes
     if (now - creds.createdAt > 30 * 60 * 1000) {
       tokens.delete(token);
       try {
@@ -143,9 +252,7 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000);
 
-// ========== Self-ping para evitar sleep de Render ==========
-// Render free tier duerme después de 15 min sin tráfico externo
-// Pingueamos la URL externa para mantener el servicio despierto
+// ========== Self-ping ==========
 const RENDER_URL = process.env.RENDER_EXTERNAL_URL;
 function selfPing() {
   if (!RENDER_URL) return;
@@ -160,8 +267,6 @@ if (RENDER_URL) {
   setTimeout(() => selfPing(), 30000);
   setInterval(() => selfPing(), 4 * 60 * 1000);
   console.log(`[+] Keepalive cada 4 min a ${RENDER_URL}/health`);
-} else {
-  console.log(`[-] Keepalive desactivado (no hay RENDER_EXTERNAL_URL)`);
 }
 
 const PORT = process.env.PORT || 3000;
