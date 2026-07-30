@@ -63,7 +63,10 @@ app.post('/api/create', (req, res) => {
 });
 
 // ========== WebSocket Tunnel raw a sshd ==========
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ 
+  server,
+  perMessageDeflate: false,  // Deshabilitar compresión (corrompe binario SSH)
+});
 
 wss.on('connection', (ws, req) => {
   // Solo aceptar conexiones a /tunnel/<token>
