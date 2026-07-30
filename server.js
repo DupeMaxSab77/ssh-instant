@@ -44,8 +44,8 @@ app.post('/api/create', (req, res) => {
       password,
       host,
       token,
-      command: `ssh -o "ProxyCommand=websocat wss://${host}/tunnel/${token}" ${username}@localhost`,
-      command_host: `ssh -o "ProxyCommand=websocat wss://${host}/tunnel/${token}" ${username}@${host}`,
+      command: `ssh -o "ProxyCommand=websocat --binary wss://${host}/tunnel/${token}" ${username}@localhost`,
+      command_host: `ssh -o "ProxyCommand=websocat --binary wss://${host}/tunnel/${token}" ${username}@${host}`,
       expires: '30 minutos'
     });
 
@@ -90,10 +90,10 @@ wss.on('connection', (ws, req) => {
     console.log(`[tunnel] TCP a sshd establecido`);
   });
 
-  // TCP -> WebSocket
+  // TCP -> WebSocket (enviar siempre como binario)
   tcp.on('data', (data) => {
     if (ws.readyState === ws.OPEN) {
-      ws.send(data);
+      ws.send(data, { binary: true });
     }
   });
 
